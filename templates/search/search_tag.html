@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block style %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css"/>
+{% endblock %}
+{% block content %}
+    {% include 'include/search_form.html' %}
+
+<div class="row mt-2">
+    {% for post in object_list %}
+    <div class="col-4">
+        <div class="swiper">
+  <div class="swiper-wrapper">
+    {% for post_image in post.images.all %}
+      <div class="swiper-slide">
+        <img class="img-fluid post-image" src="{{ post_image.image.url }}" alt="Post Image"> {# 수정 - alt 텍스트 개선됨 #}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="swiper-pagination"></div>
+</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+{% block js %}
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script>
+        // Swiper 초기화 - 포스트당 슬라이더 개별 적용
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.swiper').forEach((swiperEl) => {  {# 추가함 - 각 Swiper 요소를 개별적으로 처리 #}
+        const paginationEl = swiperEl.querySelector('.swiper-pagination');
+        new Swiper(swiperEl, {
+          direction: 'horizontal',
+          loop: false,
+          slidesPerView: 1,                           {# 추가함 - 한 번에 하나의 슬라이드만 표시 #}
+          pagination: {
+            el: paginationEl,
+            clickable: true,                          {# 추가함 - 페이지네이션 클릭 가능하게 설정 #}
+          },
+        });
+      });
+    });
+
+    </script>
+{% endblock %}

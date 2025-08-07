@@ -1,0 +1,195 @@
+{# templates/post/list.html #}
+{% extends 'base.html' %}
+{% load static %}
+{% load like %}
+
+
+
+{% block style %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css"/>
+  <style>
+    .post-image {
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+        width: 100%;          {# 추가함 - 이미지 너비 100%로 설정 #}
+        height: auto;         {# 추가함 - 이미지 높이 자동 조정 #}
+    }
+    .swiper-wrapper {         {# 추가함 - Swiper 래퍼 레이아웃 강제 설정 #}
+      display: flex !important;
+    }
+    .swiper-slide {           {# 추가함 - 슬라이드 너비 고정 #}
+      flex-shrink: 0;
+      width: 100%;
+    }
+    .swiper {
+      position: relative;
+      width: 100%;
+      max-height: 500px;      {# 추가함 - Swiper 컨테이너 최대 높이 설정 #}
+    }
+    .swiper-pagination {      {# 추가함 - 페이지네이션 위치 고정 #}
+      position: absolute;
+      text-align: center;
+      transition: 300ms opacity;
+      transform: translate3d(0, 0, 0);
+      z-index: 10;
+      bottom: 10px;
+      width: 100%;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="row">
+  <div class="text-end col-10 offset-1 col-lg-6 offset-lg-3">
+      <a class="btn btn-sm btn-info" href="{%  url 'create' %}">
+          생성
+      </a>
+  </div>
+    <div class="col-10 offset-1 col-lg-6 offset-lg-3 infinite-container"> {# 추가함 - 무한스크롤 대상 컨테이너 지정 #}
+      {% for post in object_list %}
+        <div class="border-bottom my-4 pb-2 infinite-item"> {# 추가함 - 무한스크롤 단위 항목 지정 #}
+          <div class="mb-2">
+            <span class="p-2 border rounded-circle me-2">
+              <i class="fa-solid fa-user" style="width: 16px; padding-left: 4px;"></i>
+            </span>
+            <a href="{% url 'profile:detail'  post.user.nickname %}" class="text-decoration-none text-black">
+                {{  post.user.nickname }}
+            </a>
+                {% if post.user == request.user %}
+                  <a href="{% url 'update' post.pk %}" class="btn btn-warning btn-sm float-end">
+                  수정
+                  </a>
+                {% endif %}
+          </div>
+          {% if post.images.all %}                    {# 추가함 - 이미지 존재 여부 확인 조건문 시작 #}
+            <div class="swiper">
+              <div class="swiper-wrapper">
+                {% for post_image in post.images.all %}
+                  <div class="swiper-slide">
+                    <img class="img-fluid post-image" src="{{ post_image.image.url }}" alt="Post Image"> {# 수정 - alt 텍스트 개선됨 #}
+                  </div>
+                {% endfor %}
+              </div>
+              <div class="swiper-pagination"></div>
+            </div>
+          {% endif %}                                 {# 추가함 - 이미지 존재 여부 확인 조건문 종료 #}
+
+
+            <div class="mt-1">
+                <button class="border-0 bg-transparent rounded-3 like-btn{% add_like_class request.user post.likes.all %}" data-post_pk="{{ post.pk }}">
+                <i class="fa-regular fa-heart"></i>
+                </button>
+
+                <button class="add-comment border-0 bg-transparent rounded-3">
+                <i class="fa-regular fa-comment"></i>
+                </button>
+            </div>
+            <div>
+                {{ post.likes.count }} likes
+            </div>
+
+            <div class="my-2">
+            {{ post.content | linebreaksbr }}
+            </div>
+            <div class="comment-form d-none">
+                {% if request.user.is_authenticated %}
+                    <form action="{% url 'comment:create' post.pk %}" method="post">
+                        {% csrf_token %}
+                        {{ comment_form.as_p }}
+                        <button class="btn btn-primary-sm">생성</button>
+                    </form>
+                {% endif %}
+            </div>
+            <div class="mt-2">
+                {% for comment in post.comments.all %}
+                    <p>
+                        <span class="px-1 py-0 border rounded-circle me-2">
+                            <i class="fa-solid fa-user fa-xs" style="width: 8px; padding-left: 2px;"></i>
+
+                        </span>
+                       <strong> {{ comment.user }}</strong> {{ comment.content | linebreaksbr }}
+                    </p>
+                {% endfor %}
+            </div>
+
+        </div>
+      {% endfor %}
+
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}" class="infinite-more-link d-none"></a> {# 추가함 - 다음 페이지 링크 (무한스크롤) #}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block js %}
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <script src="{% static 'js/jquery.min.js' %}"></script>                    {# 추가함 - jQuery #}
+  <script src="{% static 'waypoints/jquery.waypoints.min.js' %}"></script>   {# 추가함 - Waypoints 핵심 스크립트 #}
+  <script src="{% static 'waypoints/infinite.min.js' %}"></script>           {# 추가함 - Infinite Scroll 플러그인 #}
+
+  <script>
+    // Swiper 초기화 - 포스트당 슬라이더 개별 적용
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.swiper').forEach((swiperEl) => {  {# 추가함 - 각 Swiper 요소를 개별적으로 처리 #}
+        const paginationEl = swiperEl.querySelector('.swiper-pagination');
+        new Swiper(swiperEl, {
+          direction: 'horizontal',
+          loop: false,
+          slidesPerView: 1,                           {# 추가함 - 한 번에 하나의 슬라이드만 표시 #}
+          pagination: {
+            el: paginationEl,
+            clickable: true,                          {# 추가함 - 페이지네이션 클릭 가능하게 설정 #}
+          },
+        });
+      });
+    });
+
+    // 무한스크롤 초기화
+    const infinite = new Waypoint.Infinite({          {# 추가함 - Waypoint.Infinite 인스턴스 생성 #}
+      element: document.querySelector('.infinite-container'), {# 추가함 - 대상 컨테이너 설정 #}
+      offset: 'bottom-in-view',
+      onAfterPageLoad: () => {                        {# 추가함 - 새 페이지 로딩 후 swiper 다시 초기화 #}
+        document.querySelectorAll('.swiper').forEach((swiperEl) => {
+          if (!swiperEl.swiper) {                     {# 추가함 - 이미 초기화된 경우 중복 방지 #}
+            const paginationEl = swiperEl.querySelector('.swiper-pagination');
+            new Swiper(swiperEl, {
+              direction: 'horizontal',
+              loop: false,
+              slidesPerView: 1,
+              pagination: {
+                el: paginationEl,
+                clickable: true,
+              },
+            });
+          }
+        });
+      }
+    });
+    $('.add-comment').on('click', function(){
+        $(this).parents('.infinite-item').find('.comment-form').toggleClass('d-none');
+    })
+    $('.like-btn').on('click', function(){
+        const this_btn = $(this);
+
+        $.ajax({
+            url: '{% url "toggle_like" %}',
+            method: 'POST',
+            data: {
+                post_pk : $(this).data('post_pk')
+            },
+            success: function(res){
+                console.log(res);
+                if(res.created) {
+                    this_btn.addClass('text-danger')
+                } else {
+                    this_btn.removeClass('text-danger')
+                }
+            },
+            error: function(){
+                console.log('error')
+            }
+        })
+    })
+  </script>
+{% endblock %}

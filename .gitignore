@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.log
+
+# Virtual environment
+.venv/
+
+# Django
+db.sqlite3
+# media/  # Uncomment this line if you want to include sample media files in your repository
+.static_root/ # If you use collectstatic to a separate directory
+
+# Sensitive information
+.config_secret/
+
+# IDE
+.idea/
+
+# Operating System
+.DS_Store
+Thumbs.db

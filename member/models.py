@@ -1,0 +1,92 @@
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django_extensions.db.models import TimeStampedModel
+
+
+# 아래 양식을 그대로 쓰거나, 필요부분 첨삭하여 사용 모든 구조 암기까지는 안 해도 됨
+
+
+
+
+class UserManager(BaseUserManager):
+    def create_user(self, email, password):
+        if not email:
+            raise ValueError('이메일을 확인해주세요')
+
+        user = self.model(
+            email=self.normalize_email(email),
+        )
+        user.username = self.normalize_email(email)
+        user.set_password(password)
+        user.is_active = False
+        user.save()
+        return user
+
+    def create_superuser(self, email, password):
+        user = self.create_user(email, password)
+        user.is_admin = True
+        user.is_active = True
+        user.save(using=self._db)
+        return user
+
+
+class User(AbstractUser):
+    username = None
+    email = models.EmailField(
+        verbose_name='email',
+        max_length=255,
+        unique=True
+    )
+    is_active = models.BooleanField(default=False)
+    is_admin = models.BooleanField(default=False)
+    nickname = models.CharField('nickname', max_length=20, unique=True)
+
+    following =models.ManyToManyField(
+        'self', symmetrical=False, related_name='followers',
+        through='UserFollowing', through_fields=( 'from_user', 'to_user')
+    )
+
+    objects = UserManager()
+
+    USERNAME_FIELD = 'email'
+    EMAIL_FIELD = 'email'
+    REQUIRED_FIELDS = []
+
+    class Meta:
+        verbose_name = '유저'
+        verbose_name_plural = '유저목록'
+
+    def get_full_name(self):
+        return self.nickname
+
+    def get_short_name(self):
+        return self.nickname
+
+    def __str__(self):
+        return self.nickname
+
+    def has_perm(self, perm, obj=None):
+        return True
+
+    def has_module_perms(self, app_label):
+        return True
+
+    @property
+    def is_staff(self):
+        return self.is_admin
+
+    @property
+    def is_superuser(self):
+        return self.is_admin
+
+
+
+class UserFollowing(TimeStampedModel):
+    to_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user_followers')
+    from_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user_following')
+
+    class Meta:
+        unique_together = ('to_user', 'from_user')
+        # to_user =1 , from_user=2 일 때
+        # 이 합친 값이 유니크함으로 같은 ID들로 다시 값을 합치려 시도해도 중복값이 생성되지않음
